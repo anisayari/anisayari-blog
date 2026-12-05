@@ -1,55 +1,31 @@
-import { PageProps } from './types'
+import { getBlockValue } from 'notion-utils'
+import type { ExtendedRecordMap } from 'notion-types'
+import { pageKey } from './public-pages.mjs'
 
-export async function pageAcl({
-  site,
-  recordMap,
-  pageId
-}: PageProps): Promise<PageProps> {
-  if (!site) {
-    return {
-      error: {
-        statusCode: 404,
-        message: 'Unable to resolve notion site'
-      }
+// A permission on an unrelated block in the same response does not grant access.
+export function publicPage(page: ExtendedRecordMap, id: string, space?: string) {
+  if (!pageKey(id)) return false
+  let cursor = id
+  const visited = new Set<string>()
+  while (cursor && !visited.has(cursor) && visited.size < 64) {
+    visited.add(cursor)
+    const entry = page?.block?.[cursor]
+    if (!entry?.value || entry.role === 'none' || ('role' in entry.value && entry.value.role === 'none')) return false
+    const block = getBlockValue(entry)
+    if (!block || pageKey(block.id) !== pageKey(cursor) || block.alive === false || !pageKey(block.space_id)) return false
+    space ||= block.space_id
+    if (pageKey(block.space_id) !== pageKey(space)) return false
+    if (id === cursor && !['page', 'collection_view_page'].includes(block.type)) return false
+    if ('permissions' in block && block.permissions?.length) {
+      return block.permissions.some(permission => permission.type === 'public_permission')
+    }
+    if (block.parent_table === 'collection') {
+      const collection = getBlockValue(page.collection?.[block.parent_id])
+      if (!collection || collection.alive === false) return false
+      cursor = collection.parent_id
+    } else {
+      cursor = block.parent_id
     }
   }
-
-  if (!recordMap) {
-    return {
-      error: {
-        statusCode: 404,
-        message: `Unable to resolve page for domain "${site.domain}". Notion page "${pageId}" not found.`
-      }
-    }
-  }
-
-  const keys = Object.keys(recordMap.block)
-  const rootKey = keys[0]
-
-  if (!rootKey) {
-    return {
-      error: {
-        statusCode: 404,
-        message: `Unable to resolve page for domain "${site.domain}". Notion page "${pageId}" invalid data.`
-      }
-    }
-  }
-
-  const rootValue = recordMap.block[rootKey]?.value
-  const rootSpaceId = rootValue?.space_id
-
-  if (
-    rootSpaceId &&
-    site.rootNotionSpaceId &&
-    rootSpaceId !== site.rootNotionSpaceId
-  ) {
-    if (process.env.NODE_ENV) {
-      return {
-        error: {
-          statusCode: 404,
-          message: `Notion page "${pageId}" doesn't belong to the Notion workspace owned by "${site.domain}".`
-        }
-      }
-    }
-  }
+  return false
 }

@@ -1,24 +1,15 @@
-import * as React from 'react'
+import Link from 'next/link'
+import Head from 'next/head'
+import styles from '@/styles/selection.module.css'
 
-import { PageHead } from './PageHead'
-import styles from './styles.module.css'
-
-export const ErrorPage: React.FC<{ statusCode: number }> = ({ statusCode }) => {
-  const title = 'Error'
-
+export function ErrorPage() {
   return (
-    <>
-      <PageHead title={title} />
-
-      <div className={styles.container}>
-        <main className={styles.main}>
-          <h1>Error Loading Page</h1>
-
-          {statusCode && <p>Error code: {statusCode}</p>}
-
-          <img src='/error.png' alt='Error' className={styles.errorImage} />
-        </main>
-      </div>
-    </>
+    <main className={styles.main}>
+      <Head><title>Lecture momentanément indisponible · Anis Ayari</title></Head>
+      <p className={styles.tag}>Le carnet d’Anis Ayari</p>
+      <h1>Lecture interrompue</h1>
+      <p>Cette page ne peut pas être affichée pour le moment.</p>
+      <Link href="/" style={{ textDecoration: 'underline' }}>Retourner à l’accueil</Link>
+    </main>
   )
 }

@@ -1,5 +1,6 @@
 import { NotionAPI } from 'notion-client'
 
+// The SDK uses its fixed HTTPS origin. Do not send a workspace token here.
 export const notion = new NotionAPI({
-  apiBaseUrl: process.env.NOTION_API_BASE_URL
+  ofetchOptions: { retry: 0, timeout: 3500, redirect: 'error' }
 })

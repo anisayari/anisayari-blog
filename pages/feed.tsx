@@ -1,3 +1,4 @@
+import { getBlockValue } from 'notion-utils'
 import type { GetServerSideProps } from 'next'
 
 import { ExtendedRecordMap } from 'notion-types'
@@ -24,7 +25,7 @@ export const getServerSideProps: GetServerSideProps = async ({ req, res }) => {
   }
 
   const siteMap = await getSiteMap()
-  const ttlMinutes = 24 * 60 // 24 hours
+  const ttlMinutes = 1
   const ttlSeconds = ttlMinutes * 60
 
   const feed = new RSS({
@@ -40,8 +41,7 @@ export const getServerSideProps: GetServerSideProps = async ({ req, res }) => {
     const recordMap = siteMap.pageMap[pageId] as ExtendedRecordMap
     if (!recordMap) continue
 
-    const keys = Object.keys(recordMap?.block || {})
-    const block = recordMap?.block?.[keys[0]]?.value
+    const block = getBlockValue(recordMap.block[pageId])
     if (!block) continue
 
     const parentPage = getBlockParentPage(block, recordMap)
@@ -79,7 +79,7 @@ export const getServerSideProps: GetServerSideProps = async ({ req, res }) => {
       enclosure: socialImageUrl
         ? {
             url: socialImageUrl,
-            type: 'image/jpeg'
+            type: 'image/png'
           }
         : undefined
     })
@@ -98,4 +98,4 @@ export const getServerSideProps: GetServerSideProps = async ({ req, res }) => {
   return { props: {} }
 }
 
-export default () => null
+export default function Feed() { return null }

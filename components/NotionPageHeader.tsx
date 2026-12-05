@@ -12,24 +12,19 @@ import { useDarkMode } from '@/lib/use-dark-mode'
 import styles from './styles.module.css'
 
 const ToggleThemeButton = () => {
-  const [hasMounted, setHasMounted] = React.useState(false)
   const { isDarkMode, toggleDarkMode } = useDarkMode()
-
-  React.useEffect(() => {
-    setHasMounted(true)
-  }, [])
 
   const onToggleTheme = React.useCallback(() => {
     toggleDarkMode()
   }, [toggleDarkMode])
 
   return (
-    <div
-      className={cs('breadcrumb', 'button', !hasMounted && styles.hidden)}
+    <button type='button' aria-label='Mode sombre' aria-pressed={isDarkMode}
+      className={cs('breadcrumb', 'button')}
       onClick={onToggleTheme}
     >
-      {hasMounted && isDarkMode ? <IoMoonSharp /> : <IoSunnyOutline />}
-    </div>
+      {isDarkMode ? <IoMoonSharp /> : <IoSunnyOutline />}
+    </button>
   )
 }
 

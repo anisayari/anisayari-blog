@@ -1,68 +1,38 @@
-import { ExtendedRecordMap, SearchParams, SearchResults } from 'notion-types'
-import { mergeRecordMaps } from 'notion-utils'
-import pMap from 'p-map'
-import pMemoize from 'p-memoize'
+import { getBlockTitle, getBlockValue } from 'notion-utils'
+import type { SearchResults } from 'notion-types'
+import { getSiteMap } from './get-site-map'
+import { resolveNotionPage } from './resolve-notion-page'
+import { author, description, name } from './config'
+import { getSocialImageUrl } from './get-social-image-url'
 
-import {
-  isPreviewImageSupportEnabled,
-  navigationLinks,
-  navigationStyle
-} from './config'
-import { notion } from './notion-api'
-import { getPreviewImageMap } from './preview-images'
-
-const getNavigationLinkPages = pMemoize(
-  async (): Promise<ExtendedRecordMap[]> => {
-    const navigationLinkPageIds = (navigationLinks || [])
-      .map((link) => link.pageId)
-      .filter(Boolean)
-
-    if (navigationStyle !== 'default' && navigationLinkPageIds.length) {
-      return pMap(
-        navigationLinkPageIds,
-        async (navigationLinkPageId) =>
-          notion.getPage(navigationLinkPageId, {
-            chunkLimit: 1,
-            fetchMissingBlocks: false,
-            fetchCollections: false,
-            signFileUrls: false
-          }),
-        {
-          concurrency: 4
-        }
-      )
-    }
-
-    return []
+export async function pageInfo(id: string) {
+  const page = await resolveNotionPage(id)
+  if (!page) return null
+  const block = getBlockValue(page.recordMap.block[page.pageId])
+  return {
+    pageId: page.pageId, title: (getBlockTitle(block, page.recordMap) || name).slice(0, 170),
+    author, detail: description, image: getSocialImageUrl(page.pageId), imageObjectPosition: 'center', authorImage: ''
   }
-)
-
-export async function getPage(pageId: string): Promise<ExtendedRecordMap> {
-  let recordMap = await notion.getPage(pageId)
-
-  if (navigationStyle !== 'default') {
-    // ensure that any pages linked to in the custom navigation header have
-    // their block info fully resolved in the page record map so we know
-    // the page title, slug, etc.
-    const navigationLinkRecordMaps = await getNavigationLinkPages()
-
-    if (navigationLinkRecordMaps?.length) {
-      recordMap = navigationLinkRecordMaps.reduce(
-        (map, navigationLinkRecordMap) =>
-          mergeRecordMaps(map, navigationLinkRecordMap),
-        recordMap
-      )
-    }
-  }
-
-  if (isPreviewImageSupportEnabled) {
-    const previewImageMap = await getPreviewImageMap(recordMap)
-    ;(recordMap as any).preview_images = previewImageMap
-  }
-
-  return recordMap
 }
 
-export async function search(params: SearchParams): Promise<SearchResults> {
-  return notion.search(params)
+export async function search(term: string) {
+  const result: SearchResults = { results: [], total: 0, recordMap: { block: {} } }
+  if (!term) return result
+  const index = await getSiteMap()
+  for (const [id, page] of Object.entries(index.pageMap)) {
+    const block = getBlockValue(page.block[id])
+    const title = getBlockTitle(block, page) || name
+    if (!title.toLocaleLowerCase('fr').includes(term)) continue
+    result.total++
+    if (result.results.length >= 20) continue
+    // Supply only the matching page title and a link, never the full workspace.
+    result.recordMap.block[id] = { role: 'reader', value: {
+      id, type: 'page', alive: true, properties: { title: [[title]] },
+      parent_id: block.parent_id, parent_table: 'block', version: 1, format: {}, permissions: [],
+      created_by_table: '', created_by_id: '', last_edited_by_table: '', last_edited_by_id: '',
+      created_time: 0, last_edited_time: 0
+    } }
+    result.results.push({ id, isNavigable: true, score: 1, highlight: { pathText: '', text: '' } })
+  }
+  return result
 }

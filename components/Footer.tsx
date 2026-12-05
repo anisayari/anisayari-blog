@@ -18,7 +18,6 @@ import styles from './styles.module.css'
 // TODO: merge the data and icons from PageSocial with the social links in Footer
 
 export const FooterImpl: React.FC = () => {
-  const [hasMounted, setHasMounted] = React.useState(false)
   const { isDarkMode, toggleDarkMode } = useDarkMode()
 
   const onToggleDarkMode = React.useCallback(
@@ -29,25 +28,19 @@ export const FooterImpl: React.FC = () => {
     [toggleDarkMode]
   )
 
-  React.useEffect(() => {
-    setHasMounted(true)
-  }, [])
-
   return (
     <footer className={styles.footer}>
-      <div className={styles.copyright}>Copyright 2022 {config.author}</div>
+      <div className={styles.copyright}>© {config.author}</div>
 
       <div className={styles.settings}>
-        {hasMounted && (
-          <a
+        {(
+          <button type='button' aria-label='Mode sombre' aria-pressed={isDarkMode}
             className={styles.toggleDarkMode}
-            href='#'
-            role='button'
             onClick={onToggleDarkMode}
-            title='Toggle dark mode'
+            title='Mode sombre'
           >
             {isDarkMode ? <IoMoonSharp /> : <IoSunnyOutline />}
-          </a>
+          </button>
         )}
       </div>
 

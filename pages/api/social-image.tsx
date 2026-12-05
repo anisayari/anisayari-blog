@@ -1,179 +1,53 @@
-import * as React from 'react'
-import { NextRequest } from 'next/server'
+import type { NextApiRequest, NextApiResponse } from 'next'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { pageInfo } from '@/lib/notion'
+import { pageKey } from '@/lib/public-pages.mjs'
 
-import { ImageResponse } from '@vercel/og'
+let font: Promise<Buffer> | undefined
+const pending = new Map<string, Promise<Buffer>>()
+const cache = new Map<string, Buffer>()
 
-import { api, apiHost, rootNotionPageId } from '@/lib/config'
-import { NotionPageInfo } from '@/lib/types'
-
-const interRegularFontP = fetch(
-  new URL('../../public/fonts/Inter-Regular.ttf', import.meta.url)
-).then((res) => res.arrayBuffer())
-
-const interBoldFontP = fetch(
-  new URL('../../public/fonts/Inter-SemiBold.ttf', import.meta.url)
-).then((res) => res.arrayBuffer())
-
-export const config = {
-  runtime: 'experimental-edge'
+async function render(title: string, author: string) {
+  const { ImageResponse } = await import('next/og')
+  font ??= readFile(path.join(process.cwd(), 'public', 'fonts', 'Inter-SemiBold.ttf'))
+  const data = await font
+  const image = new ImageResponse(
+    <div style={{ background: '#132d3d', color: 'white', padding: 82, width: '100%', height: '100%',
+      display: 'flex', flexDirection: 'column', justifyContent: 'center', fontFamily: 'Inter' }}>
+      <div style={{ color: '#91eac9', fontSize: 38, marginBottom: 38 }}>{author}</div>
+      <div style={{ fontSize: title.length > 67 ? 48 : 68, lineHeight: 1.15 }}>{title}</div>
+    </div>,
+    { width: 1200, height: 630, fonts: [{ name: 'Inter', data, weight: 600 }] }
+  )
+  return Buffer.from(await image.arrayBuffer())
 }
 
-export default async function OGImage(req: NextRequest) {
-  const { searchParams } = new URL(req.url)
-  const pageId = searchParams.get('id') || rootNotionPageId
-  if (!pageId) {
-    return new Response('Invalid notion page id', { status: 400 })
+export default async function handle(req: NextApiRequest, res: NextApiResponse) {
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET')
+    return res.status(405).end()
   }
-
-  const pageInfoRes = await fetch(`${apiHost}${api.getNotionPageInfo}`, {
-    method: 'POST',
-    body: JSON.stringify({ pageId }),
-    headers: {
-      'content-type': 'application/json'
+  const id = pageKey(req.query.id)
+  if (!id) return res.status(400).end()
+  try {
+    const info = await pageInfo(id)
+    if (!info) return res.status(404).end()
+    const key = JSON.stringify([info.title, info.author])
+    let png = cache.get(key)
+    if (!png) {
+      if (!pending.has(key)) {
+        if (pending.size >= 3) return res.status(503).end()
+        pending.set(key, render(info.title, info.author).finally(() => pending.delete(key)))
+      }
+      png = await pending.get(key)
+      if (cache.size >= 32) cache.delete(cache.keys().next().value)
+      cache.set(key, png)
     }
-  })
-  if (!pageInfoRes.ok) {
-    return new Response(pageInfoRes.statusText, { status: pageInfoRes.status })
+    res.setHeader('Content-Type', 'image/png')
+    res.setHeader('Cache-Control', 'public, max-age=60')
+    return res.status(200).send(png)
+  } catch {
+    return res.status(503).end()
   }
-  const pageInfo: NotionPageInfo = await pageInfoRes.json()
-  console.log(pageInfo)
-
-  const [interRegularFont, interBoldFont] = await Promise.all([
-    interRegularFontP,
-    interBoldFontP
-  ])
-
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          position: 'relative',
-          width: '100%',
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          backgroundColor: '#1F2027',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontFamily: '"Inter", sans-serif',
-          color: 'black'
-        }}
-      >
-        {pageInfo.image && (
-          <img
-            src={pageInfo.image}
-            style={{
-              position: 'absolute',
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover'
-              // TODO: satori doesn't support background-size: cover and seems to
-              // have inconsistent support for filter + transform to get rid of the
-              // blurred edges. For now, we'll go without a blur filter on the
-              // background, but Satori is still very new, so hopefully we can re-add
-              // the blur soon.
-
-              // backgroundImage: pageInfo.image
-              //   ? `url(${pageInfo.image})`
-              //   : undefined,
-              // backgroundSize: '100% 100%'
-              // TODO: pageInfo.imageObjectPosition
-              // filter: 'blur(8px)'
-              // transform: 'scale(1.05)'
-            }}
-          />
-        )}
-
-        <div
-          style={{
-            position: 'relative',
-            width: 900,
-            height: 465,
-            display: 'flex',
-            flexDirection: 'column',
-            border: '16px solid rgba(0,0,0,0.3)',
-            borderRadius: 8,
-            zIndex: '1'
-          }}
-        >
-          <div
-            style={{
-              width: '100%',
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-around',
-              backgroundColor: '#fff',
-              padding: 24,
-              alignItems: 'center',
-              textAlign: 'center'
-            }}
-          >
-            {pageInfo.detail && (
-              <div style={{ fontSize: 32, opacity: 0 }}>{pageInfo.detail}</div>
-            )}
-
-            <div
-              style={{
-                fontSize: 70,
-                fontWeight: 700,
-                fontFamily: 'Inter'
-              }}
-            >
-              {pageInfo.title}
-            </div>
-
-            {pageInfo.detail && (
-              <div style={{ fontSize: 32, opacity: 0.6 }}>
-                {pageInfo.detail}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {pageInfo.authorImage && (
-          <div
-            style={{
-              position: 'absolute',
-              top: 47,
-              left: 104,
-              height: 128,
-              width: 128,
-              display: 'flex',
-              borderRadius: '50%',
-              border: '4px solid #fff',
-              zIndex: '5'
-            }}
-          >
-            <img
-              src={pageInfo.authorImage}
-              style={{
-                width: '100%',
-                height: '100%'
-                // transform: 'scale(1.04)'
-              }}
-            />
-          </div>
-        )}
-      </div>
-    ),
-    {
-      width: 1200,
-      height: 630,
-      fonts: [
-        {
-          name: 'Inter',
-          data: interRegularFont,
-          style: 'normal',
-          weight: 400
-        },
-        {
-          name: 'Inter',
-          data: interBoldFont,
-          style: 'normal',
-          weight: 700
-        }
-      ]
-    }
-  )
 }

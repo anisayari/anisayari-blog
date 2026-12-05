@@ -1,22 +1,21 @@
-import { NextApiRequest, NextApiResponse } from 'next'
+import type { NextApiRequest, NextApiResponse } from 'next'
+import { search } from '@/lib/notion'
+import { searchTerm } from '@/lib/public-pages.mjs'
 
-import * as types from '../../lib/types'
-import { search } from '../../lib/notion'
+export const config = { api: { bodyParser: { sizeLimit: '2kb' } } }
 
-export default async (req: NextApiRequest, res: NextApiResponse) => {
+export default async function handle(req: NextApiRequest, res: NextApiResponse) {
+  res.setHeader('Cache-Control', 'private, no-store')
   if (req.method !== 'POST') {
-    return res.status(405).send({ error: 'method not allowed' })
+    res.setHeader('Allow', 'POST')
+    return res.status(405).end()
   }
-
-  const searchParams: types.SearchParams = req.body
-
-  console.log('<<< lambda search-notion', searchParams)
-  const results = await search(searchParams)
-  console.log('>>> lambda search-notion', results)
-
-  res.setHeader(
-    'Cache-Control',
-    'public, s-maxage=60, max-age=60, stale-while-revalidate=60'
-  )
-  res.status(200).json(results)
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) return res.status(415).end()
+  const term = searchTerm(req.body)
+  if (term === null) return res.status(400).end()
+  try {
+    return res.status(200).json(await search(term))
+  } catch {
+    return res.status(503).json({ error: 'Recherche indisponible' })
+  }
 }

@@ -17,10 +17,9 @@ export const getServerSideProps: GetServerSideProps = async ({ req, res }) => {
 
   const siteMap = await getSiteMap()
 
-  // cache for up to 8 hours
   res.setHeader(
     'Cache-Control',
-    'public, max-age=28800, stale-while-revalidate=28800'
+    'public, max-age=60, stale-while-revalidate=60'
   )
   res.setHeader('Content-Type', 'text/xml')
   res.write(createSitemap(siteMap))
@@ -34,19 +33,12 @@ export const getServerSideProps: GetServerSideProps = async ({ req, res }) => {
 const createSitemap = (siteMap: SiteMap) =>
   `<?xml version="1.0" encoding="UTF-8"?>
   <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-    <url>
-      <loc>${host}</loc>
-    </url>
-
-    <url>
-      <loc>${host}/</loc>
-    </url>
-
+    <url><loc>${host}/</loc></url>
     ${Object.keys(siteMap.canonicalPageMap)
       .map((canonicalPagePath) =>
         `
           <url>
-            <loc>${host}/${canonicalPagePath}</loc>
+            <loc>${host}/${encodeURIComponent(canonicalPagePath)}</loc>
           </url>
         `.trim()
       )
@@ -54,4 +46,4 @@ const createSitemap = (siteMap: SiteMap) =>
   </urlset>
 `
 
-export default () => null
+export default function Sitemap() { return null }

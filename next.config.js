@@ -1,22 +1,22 @@
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const withBundleAnalyzer = require('@next/bundle-analyzer')({
-  enabled: process.env.ANALYZE === 'true'
-})
+const hosts = ['app.notion.com', 'www.notion.so', 'notion.so', 'images.unsplash.com',
+  'file.notion.so', 'file.notion.com', 'img.notionusercontent.com', 'pbs.twimg.com', 'abs.twimg.com']
 
-module.exports = withBundleAnalyzer({
-  staticPageGenerationTimeout: 300,
+module.exports = {
+  poweredByHeader: false,
   images: {
-    domains: [
-      'www.notion.so',
-      'notion.so',
-      'images.unsplash.com',
-      'pbs.twimg.com',
-      'abs.twimg.com',
-      's3.us-west-2.amazonaws.com',
-      'transitivebullsh.it'
-    ],
-    formats: ['image/avif', 'image/webp'],
-    dangerouslyAllowSVG: true,
-    contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;"
+    remotePatterns: hosts.map(hostname => ({ protocol: 'https', hostname, port: '' })),
+    formats: ['image/webp'], maximumRedirects: 0,
+    contentSecurityPolicy: "default-src 'none'; script-src 'none'; sandbox;"
+  },
+  async rewrites() {
+    return [{ source: '/feed.xml', destination: '/feed' }]
+  },
+  async headers() {
+    return [{ source: '/:path*', headers: [
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+      { key: 'Content-Security-Policy', value: "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'" }
+    ] }]
   }
-})
+}

@@ -1,41 +1,11 @@
-// import ky from 'ky'
-import ExpiryMap from 'expiry-map'
-import fetch from 'isomorphic-unfetch'
-import pMemoize from 'p-memoize'
-
-import * as types from './types'
+import type { SearchParams, SearchResults } from './types'
 import { api } from './config'
 
-export const searchNotion = pMemoize(searchNotionImpl, {
-  cacheKey: (args) => args[0]?.query,
-  cache: new ExpiryMap(10000)
-})
-
-async function searchNotionImpl(
-  params: types.SearchParams
-): Promise<types.SearchResults> {
-  return fetch(api.searchNotion, {
-    method: 'POST',
-    body: JSON.stringify(params),
-    headers: {
-      'content-type': 'application/json'
-    }
+export async function searchNotion({ query }: SearchParams): Promise<SearchResults> {
+  const res = await fetch(api.searchNotion, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ query }), signal: AbortSignal.timeout(10000)
   })
-    .then((res) => {
-      if (res.ok) {
-        return res
-      }
-
-      // convert non-2xx HTTP responses into errors
-      const error: any = new Error(res.statusText)
-      error.response = res
-      return Promise.reject(error)
-    })
-    .then((res) => res.json())
-
-  // return ky
-  //   .post(api.searchNotion, {
-  //     json: params
-  //   })
-  //   .json()
+  if (!res.ok) throw new Error('Recherche indisponible')
+  return res.json()
 }

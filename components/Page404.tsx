@@ -1,39 +1,15 @@
-import * as React from 'react'
+import Head from 'next/head'
+import Link from 'next/link'
+import type { FC } from 'react'
+import type { PageProps } from '@/lib/types'
+import styles from '@/styles/selection.module.css'
 
-import * as types from '@/lib/types'
-
-import { PageHead } from './PageHead'
-import styles from './styles.module.css'
-
-export const Page404: React.FC<types.PageProps> = ({ site, pageId, error }) => {
-  const title = site?.name || 'Notion Page Not Found'
-
-  return (
-    <>
-      <PageHead site={site} title={title} />
-
-      <div className={styles.container}>
-        <main className={styles.main}>
-          <h1>Notion Page Not Found</h1>
-
-          {error ? (
-            <p>{error.message}</p>
-          ) : (
-            pageId && (
-              <p>
-                Make sure that Notion page &quot;{pageId}&quot; is publicly
-                accessible.
-              </p>
-            )
-          )}
-
-          <img
-            src='/404.png'
-            alt='404 Not Found'
-            className={styles.errorImage}
-          />
-        </main>
-      </div>
-    </>
-  )
-}
+export const Page404: FC<PageProps> = () => (
+  <main className={styles.main}>
+    <Head><title>Page introuvable · Anis Ayari</title><meta name="robots" content="noindex" /></Head>
+    <p className={styles.tag}>Erreur 404</p>
+    <h1>Page introuvable</h1>
+    <p>Cette publication est indisponible ou son adresse a changé.</p>
+    <Link href="/" style={{ textDecoration: 'underline' }}>Retour au carnet</Link>
+  </main>
+)

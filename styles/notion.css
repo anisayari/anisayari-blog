@@ -21,6 +21,32 @@
   --notion-max-width: 900px;
 }
 
+.notion-page .notion-title {
+  font-family: Georgia, serif;
+  font-size: clamp(2.3rem, 6vw, 4.8rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+.notion-page .notion-h-title {
+  font-family: Georgia, serif;
+  letter-spacing: -.035em;
+}
+.notion-page :is(.notion-text, .notion-quote) {
+  line-height: 1.72;
+}
+
+/* Keep the right-hand rail inside the article padding on a wide viewport. */
+.notion-page .notion-page-content-has-aside {
+  max-width: calc((100vw + var(--notion-max-width)) / 2 - 2rem);
+}
+
+.notion-page .notion-aside {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
 .notion-text {
   padding: 0.5em 2px;
 }

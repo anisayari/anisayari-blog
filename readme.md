@@ -1,6 +1,11 @@
-# Anis AYARI Blog
+# Blog d’Anis Ayari
 
-website available here : [anisayari.com](https://anisayari.com)
+Node 24 est la version utilisée pour les contrôles. Depuis la racine du dépôt, exécuter `npm ci --ignore-scripts` puis `npm run dev`. Les contrôles de livraison sont `npm test`, `npm run typecheck`, `npm run lint` et `npm run build`. Après compilation, `npm start` lance le rendu local.
 
-SOURCE :
-Build from : [nextjs-notion-starter_kit](https://github.com/transitive-bullshit/nextjs-notion-starter-kit)
+Sans configuration, la page d’accueil affiche des liens publics et indique que le carnet est indisponible. Pour activer les articles, fournir `NEXT_PUBLIC_NOTION_PAGE_ID` avec l’identifiant d’une page volontairement publique. Ne jamais mettre de jeton privé dans une variable transmise au navigateur. Les descendants sont contrôlés de nouveau avant affichage. La recherche, le plan du site et le flux reposent sur cette même sélection.
+
+Les essais de panne et de confidentialité utilisent des données synthétiques. Vérifier séparément le rendu du véritable carnet avant publication.
+
+## Origine du projet
+
+Le projet a été initialisé à partir du [modèle Next.js Notion Starter Kit](https://github.com/transitive-bullshit/nextjs-notion-starter-kit).
