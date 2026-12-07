@@ -82,3 +82,21 @@ test('search accepts a short text only and never forwards provider options', () 
     assert.equal(searchTerm(body), null)
   }
 })
+
+test('public title refresh replaces revoked rows, counts all matches and limits disclosure', async () => {
+  const { indexTitles, matchTitles } = await import('../lib/title-index.mjs')
+  let reads = 0
+  const pages = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [String(i), { title: 'Été ' + i }]))
+  const describe = (_, page) => { reads++; return { title: page.title, parent: 'private' } }
+  const first = indexTitles(pages, describe)
+  const result = matchTitles(first, ' E\u0301TÉ ')
+  assert.equal(result.total, 25)
+  assert.equal(result.rows.length, 20)
+  assert.equal(result.rows[0].parent, '')
+  assert.equal(matchTitles(first, '   ').total, 0)
+  assert.equal(reads, 25)
+  delete pages['0']
+  const second = indexTitles(pages, describe)
+  assert.equal(matchTitles(second, 'été 0').total, 0)
+  assert.equal(matchTitles(second, 'été').total, 24)
+})

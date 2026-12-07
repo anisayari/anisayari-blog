@@ -1,16 +1,18 @@
 import type { Block, Collection } from 'notion-types'
-import { getBlockValue, idToUuid } from 'notion-utils'
+import { indexTitles } from './title-index.mjs'
+import { getBlockTitle, getBlockValue, idToUuid } from 'notion-utils'
 import { publicPage } from './acl'
-import { includeNotionIdInUrls, site } from './config'
+import { includeNotionIdInUrls, name, site } from './config'
 import { getCanonicalPageId } from './get-canonical-page-id'
 import { notion } from './notion-api'
 import { belowPage, pageKey, safeSlug } from './public-pages.mjs'
 import type { SiteMap } from './types'
 
 const PAGE_LIMIT = 128
-let current: SiteMap | undefined
+type Snapshot = { map: SiteMap; titles: ReturnType<typeof indexTitles> }
+let current: Snapshot | undefined
 let expires = 0
-let pending: Promise<SiteMap> | undefined
+let pending: Promise<Snapshot> | undefined
 
 export async function buildSiteMap(root: string, space: string, client = notion): Promise<SiteMap> {
   const index: SiteMap = { site, pageMap: {}, canonicalPageMap: {} }
@@ -67,12 +69,20 @@ export async function buildSiteMap(root: string, space: string, client = notion)
   return index
 }
 
-export async function getSiteMap() {
+async function snapshot() {
   if (current && expires > Date.now()) return current
   pending ??= buildSiteMap(site.rootNotionPageId, site.rootNotionSpaceId).then(index => {
-    current = index
+    const titles = indexTitles(index.pageMap, id => {
+      const page = index.pageMap[id]
+      const block = getBlockValue(page.block[id])
+      return { title: getBlockTitle(block, page) || name, parent: block.parent_id }
+    })
+    current = { map: index, titles }
     expires = Date.now() + 60_000
-    return index
+    return current
   }).finally(() => { pending = undefined })
   return pending
 }
+
+export async function getSiteMap() { return (await snapshot()).map }
+export async function getPublicTitles() { return (await snapshot()).titles }

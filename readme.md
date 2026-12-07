@@ -1,3 +1,5 @@
+**Archive.** Le site courant est [anisayari.com](https://anisayari.com/). Pour une recette Notion, utiliser uniquement un espace fictif. La recherche remplace son index de titres en même temps que le plan des pages publiques ; le total compte toutes les réponses mais seuls vingt titres sont transmis.
+
 # Blog d’Anis Ayari
 
 Node 24 est la version utilisée pour les contrôles. Depuis la racine du dépôt, exécuter `npm ci --ignore-scripts` puis `npm run dev`. Les contrôles de livraison sont `npm test`, `npm run typecheck`, `npm run lint` et `npm run build`. Après compilation, `npm start` lance le rendu local.
