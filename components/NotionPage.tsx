@@ -173,8 +173,8 @@ export const NotionPage: React.FC<types.PageProps> = ({
 
   const siteMapPageUrl = React.useMemo(() => {
     const searchParams = new URLSearchParams(lite ? { lite } : {})
-    return mapPageUrl(site, recordMap, searchParams)
-  }, [site, recordMap, lite])
+    return mapPageUrl(site, searchParams)
+  }, [site, lite])
 
   const block = getBlockValue(recordMap?.block?.[pageId])
   React.useEffect(() => {
@@ -209,7 +209,7 @@ export const NotionPage: React.FC<types.PageProps> = ({
   const title = getBlockTitle(block, recordMap) || site.name
 
   const canonicalPageUrl =
-    !config.isDev && getCanonicalPageUrl(site, recordMap)(pageId)
+    !config.isDev && getCanonicalPageUrl(site, pageId)
 
   const socialImage = mapImageUrl(
     getPageProperty<string>('Social Image', block, recordMap) ||

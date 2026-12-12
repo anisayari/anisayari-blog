@@ -1,34 +1,10 @@
 import type { GetServerSideProps } from 'next'
 
 import { host } from '@/lib/config'
-import { getSiteMap } from '@/lib/get-site-map'
+import { serveXml } from '@/lib/reader'
 import type { SiteMap } from '@/lib/types'
 
-export const getServerSideProps: GetServerSideProps = async ({ req, res }) => {
-  if (req.method !== 'GET') {
-    res.statusCode = 405
-    res.setHeader('Content-Type', 'application/json')
-    res.write(JSON.stringify({ error: 'method not allowed' }))
-    res.end()
-    return {
-      props: {}
-    }
-  }
-
-  const siteMap = await getSiteMap()
-
-  res.setHeader(
-    'Cache-Control',
-    'public, max-age=60, stale-while-revalidate=60'
-  )
-  res.setHeader('Content-Type', 'text/xml')
-  res.write(createSitemap(siteMap))
-  res.end()
-
-  return {
-    props: {}
-  }
-}
+export const getServerSideProps: GetServerSideProps = context => serveXml(context, createSitemap)
 
 const createSitemap = (siteMap: SiteMap) =>
   `<?xml version="1.0" encoding="UTF-8"?>

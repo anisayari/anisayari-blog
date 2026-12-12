@@ -20,25 +20,45 @@ function publicPermission(permissions: unknown) {
     permissions.some(permission => permission?.type === 'public_permission' && permission.role !== 'none')
 }
 
+function inheritsOrPublic(value: RecordValue) {
+  if (!('permissions' in value) || !value.permissions) return true
+  const permissions = value.permissions
+  return Array.isArray(permissions) && (!permissions.length || publicPermission(permissions))
+}
+
 function visibleEntries<T extends RecordValue>(entries: NotionMap<T>, space: string): NotionMap<T> {
   return Object.fromEntries(Object.entries(entries || {}).filter(([id, entry]) => {
     const value = readable(entry, id, space)
-    if (!value) return false
-    if ('permissions' in value && value.permissions && (!Array.isArray(value.permissions) || value.permissions.length)) {
-      return publicPermission(value.permissions)
-    }
-    return true
+    return value && inheritsOrPublic(value)
   }))
 }
 
+// Notion may repeat IDs inside grouped or nested collection results.
+function visibleRows<T>(result: T, ids: Set<string>): T {
+  if (!result || typeof result !== 'object') return result
+  if (Array.isArray(result)) return result.map(item => visibleRows(item, ids)) as T
+  return Object.fromEntries(Object.entries(result).map(([field, value]) => [
+    field, field === 'blockIds' && Array.isArray(value)
+      ? value.filter(id => ids.has(pageKey(id))) : visibleRows(value, ids)
+  ])) as T
+}
+
 // Never send a rejected SDK envelope, its query results or its block URL to the browser.
-export function publicRecords(page: ExtendedRecordMap, space: string): ExtendedRecordMap {
+export function publicRecords(
+  page: ExtendedRecordMap,
+  space: string,
+  unavailable?: ReadonlySet<string>,
+  verifiedRoot?: string
+): ExtendedRecordMap {
   const block = visibleEntries(page.block, space)
   const collection = visibleEntries(page.collection, space)
   const collection_view = visibleEntries(page.collection_view, space)
   // Text and media often inherit access. Drop descendants of a known denied
-  // record, even if the SDK included them as readable siblings in the map.
-  const denied = new Set<string>()
+  // record, even when another page's response contains only its children.
+  const denied = new Set(unavailable)
+  if (denied.size) {
+    for (const id of Object.keys(block)) if (denied.has(pageKey(id))) delete block[id]
+  }
   const children = new Map<string, { id: string; drop: () => void }[]>()
   function track<T extends RecordValue & { parent_id: string }>(source: NotionMap<T>, visible: NotionMap<T>) {
     for (const id of Object.keys(source || {})) {
@@ -50,7 +70,9 @@ export function publicRecords(page: ExtendedRecordMap, space: string): ExtendedR
         continue
       }
       const parent = pageKey(value.parent_id)
-      if (!parent || ('permissions' in value && publicPermission(value.permissions))) continue
+      // The configured root's access was verified against its full ancestry.
+      // Its enclosing pages are outside the blog and must not be published.
+      if (!parent || key === verifiedRoot || ('permissions' in value && publicPermission(value.permissions))) continue
       if (!children.has(parent)) children.set(parent, [])
       children.get(parent).push({ id: key, drop: () => { delete visible[id] } })
     }
@@ -64,10 +86,21 @@ export function publicRecords(page: ExtendedRecordMap, space: string): ExtendedR
       denied.add(child.id)
     }
   }
+  const visible = new Set<string>(Object.keys(block).map(pageKey))
+  for (const [id, entry] of Object.entries(block)) {
+    const wrapper = entry.value
+    const value = 'role' in wrapper ? wrapper.value : wrapper
+    if (!('content' in value) || !Array.isArray(value.content)) continue
+    const content = value.content.filter(key => visible.has(pageKey(key)))
+    if (content.length === value.content.length) continue
+    const updated = { ...value, content }
+    block[id] = { ...entry, value: 'role' in wrapper ? { ...wrapper, value: updated } : updated } as typeof entry
+  }
   const collection_query = Object.fromEntries(Object.entries(page.collection_query || {})
     .filter(([id]) => Object.hasOwn(collection, id))
     .map(([id, views]) => [id, Object.fromEntries(Object.entries(views)
-      .filter(([view]) => Object.hasOwn(collection_view, view)))]))
+      .filter(([view]) => Object.hasOwn(collection_view, view))
+      .map(([view, result]) => [view, visibleRows(result, visible)]))]))
   return { block, collection, collection_view, collection_query, signed_urls: {}, notion_user: {} }
 }
 
@@ -88,7 +121,7 @@ export function publicPage(page: ExtendedRecordMap, id: string, space?: string) 
     if (!pageKey(block.parent_id)) return false
     if (block.parent_table === 'collection') {
       const collection = readable(page.collection?.[block.parent_id], block.parent_id, space)
-      if (!collection || !pageKey(collection.parent_id)) return false
+      if (!collection || !inheritsOrPublic(collection) || !pageKey(collection.parent_id)) return false
       cursor = collection.parent_id
     } else {
       cursor = block.parent_id

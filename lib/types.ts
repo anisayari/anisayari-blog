@@ -1,4 +1,4 @@
-import { ExtendedRecordMap, PageMap } from 'notion-types'
+import type { ExtendedRecordMap } from 'notion-types'
 import { ParsedUrlQuery } from 'querystring'
 
 export * from 'notion-types'
@@ -27,6 +27,7 @@ export interface Site {
 
   rootNotionPageId: string
   rootNotionSpaceId: string
+  pagePaths?: Record<string, string>
 
   // settings
   html?: string
@@ -41,7 +42,7 @@ export interface Site {
 
 export interface SiteMap {
   site: Site
-  pageMap: PageMap
+  pageMap: Record<string, ExtendedRecordMap>
   canonicalPageMap: CanonicalPageMap
 }
 

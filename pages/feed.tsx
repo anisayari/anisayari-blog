@@ -1,32 +1,24 @@
-import { getBlockValue } from 'notion-utils'
 import type { GetServerSideProps } from 'next'
 
-import { ExtendedRecordMap } from 'notion-types'
 import {
   getBlockParentPage,
   getBlockTitle,
+  getBlockValue,
   getPageProperty,
   idToUuid
 } from 'notion-utils'
 import RSS from 'rss'
 
 import * as config from '@/lib/config'
-import { getSiteMap } from '@/lib/get-site-map'
+import { serveXml } from '@/lib/reader'
 import { getSocialImageUrl } from '@/lib/get-social-image-url'
 import { getCanonicalPageUrl } from '@/lib/map-page-url'
+import type { SiteMap } from '@/lib/types'
 
-export const getServerSideProps: GetServerSideProps = async ({ req, res }) => {
-  if (req.method !== 'GET') {
-    res.statusCode = 405
-    res.setHeader('Content-Type', 'application/json')
-    res.write(JSON.stringify({ error: 'method not allowed' }))
-    res.end()
-    return { props: {} }
-  }
+export const getServerSideProps: GetServerSideProps = context => serveXml(context, createFeed)
 
-  const siteMap = await getSiteMap()
+function createFeed(siteMap: SiteMap) {
   const ttlMinutes = 1
-  const ttlSeconds = ttlMinutes * 60
 
   const feed = new RSS({
     title: config.name,
@@ -38,7 +30,7 @@ export const getServerSideProps: GetServerSideProps = async ({ req, res }) => {
 
   for (const pagePath of Object.keys(siteMap.canonicalPageMap)) {
     const pageId = siteMap.canonicalPageMap[pagePath]
-    const recordMap = siteMap.pageMap[pageId] as ExtendedRecordMap
+    const recordMap = siteMap.pageMap[pageId]
     if (!recordMap) continue
 
     const block = getBlockValue(recordMap.block[pageId])
@@ -57,7 +49,7 @@ export const getServerSideProps: GetServerSideProps = async ({ req, res }) => {
     const description =
       getPageProperty<string>('Description', block, recordMap) ||
       config.description
-    const url = getCanonicalPageUrl(config.site, recordMap)(pageId)
+    const url = getCanonicalPageUrl(siteMap.site, pageId)
     const lastUpdatedTime = getPageProperty<number>(
       'Last Updated',
       block,
@@ -85,17 +77,7 @@ export const getServerSideProps: GetServerSideProps = async ({ req, res }) => {
     })
   }
 
-  const feedText = feed.xml({ indent: true })
-
-  res.setHeader(
-    'Cache-Control',
-    `public, max-age=${ttlSeconds}, stale-while-revalidate=${ttlSeconds}`
-  )
-  res.setHeader('Content-Type', 'text/xml; charset=utf-8')
-  res.write(feedText)
-  res.end()
-
-  return { props: {} }
+  return feed.xml({ indent: true })
 }
 
 export default function Feed() { return null }
