@@ -34,7 +34,7 @@ const hooks = registerHooks({
 })
 const { buildSiteMap } = await import('../lib/get-site-map.ts')
 const { getCanonicalPageUrl, mapPageUrl } = await import('../lib/map-page-url.ts')
-const { articleProps } = await import('../lib/reader.ts')
+const { articleProps, homeProps } = await import('../lib/reader.ts')
 const { getServerSideProps: sitemap } = await import('../pages/sitemap.xml.tsx')
 const { getServerSideProps: feed } = await import('../pages/feed.tsx')
 hooks.deregister()
@@ -149,6 +149,11 @@ test('reader, XML, and feed agree on public URLs, missing articles and a failed 
   }
   notion.getPage = async () => source
   notion.addSignedUrls = async () => {}
+  const home = request()
+  const front = await homeProps(home)
+  assert.equal(front.props.page.pageId, root)
+  assert.equal(home.res.headers['Cache-Control'], 'private, no-store')
+  assert(!('revalidate' in front))
   const article = await articleProps(request('GET', slug))
   assert.equal(article.props.pageId, a)
   const href = getCanonicalPageUrl(article.props.site, a)
@@ -171,6 +176,9 @@ test('reader, XML, and feed agree on public URLs, missing articles and a failed 
   }
   now += 61_000
   notion.getPage = async () => { throw Error('private provider diagnostic') }
+  const offline = request()
+  assert.deepEqual(await homeProps(offline), { props: { page: null } })
+  assert.equal(offline.res.headers['Cache-Control'], 'private, no-store')
   for (const route of [articleProps, sitemap, feed]) {
     const ctx = request('GET', slug)
     const result = await route(ctx)
@@ -185,6 +193,10 @@ test('reader, XML, and feed agree on public URLs, missing articles and a failed 
   const after = request()
   await sitemap(after)
   assert(!after.res.body.includes(href))
+  assert(!JSON.stringify(await homeProps(request())).includes(slug))
+  now += 61_000
+  notion.getPage = async () => ({ block: {} })
+  assert.deepEqual(await homeProps(request()), { props: { page: null } })
 })
 
 test('a configured root can inherit access without exposing the enclosing page', async () => {

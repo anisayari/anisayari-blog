@@ -9,6 +9,14 @@ function unavailable(res: GetServerSidePropsContext['res']) {
   res.setHeader('Retry-After', '60')
 }
 
+// Serve the current public root or the local project list. A separate static
+// page could otherwise expose withdrawn articles after the index refreshes.
+export const homeProps: GetServerSideProps<{ page: PageProps | null }> = async ({ res }) => {
+  res.setHeader('Cache-Control', 'private, no-store')
+  const page = await resolveNotionPage().catch(() => null)
+  return { props: { page } }
+}
+
 // The public index has its own one-minute cache. If refreshing it fails,
 // do not let an independent static article cache keep serving old content.
 export const articleProps: GetServerSideProps<PageProps, Params> = async ({ params, res }) => {

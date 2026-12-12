@@ -24,7 +24,12 @@ function read() {
 
 function toggleDarkMode() {
   const next = !read()
-  try { window.localStorage.setItem('darkMode', String(next)) } catch { fallback = next }
+  try {
+    window.localStorage.setItem('darkMode', String(next))
+    fallback = undefined
+  } catch {
+    fallback = next
+  }
   window.dispatchEvent(new Event('blog-theme'))
 }
 

@@ -1,7 +1,8 @@
 import dynamic from 'next/dynamic'
 import Head from 'next/head'
 import { useState } from 'react'
-import { resolveNotionPage } from '@/lib/resolve-notion-page'
+import { homeProps } from '@/lib/reader'
+import { normalizeSearch } from '@/lib/title-index.mjs'
 import type { PageProps } from '@/lib/types'
 import styles from '@/styles/selection.module.css'
 
@@ -13,16 +14,13 @@ const selection = [
   ['DeepLayer AI', 'Explorer les usages de l’intelligence artificielle en entreprise.', 'https://deeplayer.ai/']
 ]
 
-export async function getStaticProps() {
-  const page = await resolveNotionPage().catch(() => null)
-  return { props: { page }, revalidate: 60 }
-}
+export const getServerSideProps = homeProps
 
 export default function Home({ page }: { page: PageProps | null }) {
   const [query, setQuery] = useState('')
   if (page) return <NotionPage {...page} />
-  const results = selection.filter(([name, text]) =>
-    (name + ' ' + text).toLocaleLowerCase('fr').includes(query.trim().toLocaleLowerCase('fr')))
+  const term = normalizeSearch(query)
+  const results = selection.filter(([name, text]) => normalizeSearch(name + ' ' + text).includes(term))
   return (
     <main className={styles.main}>
       <Head>

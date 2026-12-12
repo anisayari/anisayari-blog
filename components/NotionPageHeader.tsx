@@ -4,11 +4,12 @@ import * as types from 'notion-types'
 import { IoMoonSharp } from '@react-icons/all-files/io5/IoMoonSharp'
 import { IoSunnyOutline } from '@react-icons/all-files/io5/IoSunnyOutline'
 import cs from 'classnames'
-import { Breadcrumbs, Header, Search, useNotionContext } from 'react-notion-x'
+import { Breadcrumbs, useNotionContext } from 'react-notion-x'
 
 import { isSearchEnabled, navigationLinks, navigationStyle } from '@/lib/config'
 import { useDarkMode } from '@/lib/use-dark-mode'
 
+import { BlogSearch } from './BlogSearch'
 import styles from './styles.module.css'
 
 const ToggleThemeButton = () => {
@@ -34,7 +35,14 @@ export const NotionPageHeader: React.FC<{
   const { components, mapPageUrl } = useNotionContext()
 
   if (navigationStyle === 'default') {
-    return <Header block={block} />
+    return (
+      <header className='notion-header'>
+        <div className='notion-nav-header'>
+          <Breadcrumbs block={block} />
+          {isSearchEnabled && <BlogSearch />}
+        </div>
+      </header>
+    )
   }
 
   return (
@@ -75,7 +83,7 @@ export const NotionPageHeader: React.FC<{
 
           <ToggleThemeButton />
 
-          {isSearchEnabled && <Search block={block} title={null} />}
+          {isSearchEnabled && <BlogSearch compact />}
         </div>
       </div>
     </header>

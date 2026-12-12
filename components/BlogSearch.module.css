@@ -1,0 +1,69 @@
+.trigger, .dialog button {
+  min-height: 44px;
+  min-width: 44px;
+  border: none;
+  border-radius: .5rem;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  flex: none;
+  margin-left: auto;
+  padding: .5rem;
+}
+.trigger svg { font-size: 1.25rem }
+.dialog {
+  width: min(34rem, 94vw);
+  max-width: 94vw;
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+  border-radius: 1rem;
+  border: 1px solid var(--fg-color-1, #aaa);
+  background: var(--bg-color, white);
+  color: var(--fg-color, #222);
+  padding: 0;
+  white-space: normal;
+  box-shadow: 0 1rem 5rem #0003;
+}
+.dialog::backdrop { background: rgb(0 0 0 / 48%) }
+.dialog > div { padding: .7rem 1rem 1.25rem }
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: .6rem;
+}
+.row label { font-size: 1.1rem; font-weight: 600 }
+.dialog input {
+  width: 100%;
+  border-radius: .5rem;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  padding: .85rem;
+}
+.dialog input::placeholder { opacity: .8; color: inherit }
+.dialog p { margin: 1rem 0 0; line-height: 1.5 }
+.dialog ul { margin: .75rem 0 0; padding: 0; list-style: none }
+.dialog a {
+  display: block;
+  line-height: 1.45;
+  padding: .8rem .5rem;
+  border-radius: .5rem;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.trigger:hover, .dialog button:hover, .dialog a:hover { background: var(--bg-color-0, #8882) }
+.trigger:focus-visible, .dialog :focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
+@media (max-width: 600px) {
+  .trigger span { display: none }
+}
