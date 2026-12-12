@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { belowPage, configuredPage, listedPage, pageKey, safeSlug, searchTerm } from '../lib/public-pages.mjs'
-import { publicPage } from '../lib/acl.ts'
+import { publicPage, publicRecords } from '../lib/acl.ts'
 
 const root = '12345678-1234-1234-1234-123456789abc'
 const child = '23456789-1234-1234-1234-123456789abc'
@@ -99,4 +99,67 @@ test('public title refresh replaces revoked rows, counts all matches and limits 
   const second = indexTitles(pages, describe)
   assert.equal(matchTitles(second, 'été 0').total, 0)
   assert.equal(matchTitles(second, 'été').total, 24)
+})
+
+test('collection inheritance validates the referenced envelope, ID and workspace', () => {
+  const article = { ...value, id: child, parent_id: third, parent_table: 'collection', permissions: [] }
+  const collection = { id: third, parent_id: root, alive: true }
+  const allowed = { role: 'reader', value: collection }
+  const page = {
+    block: { ...entries, [child]: { role: 'reader', value: article } },
+    collection: { [third]: { role: 'reader', value: allowed } }
+  }
+  assert.equal(publicPage(page, child, space), true)
+  for (const bad of [
+    { ...allowed, role: 'none' },
+    { role: 'reader', value: { ...allowed, role: 'none' } },
+    { ...allowed, value: { ...collection, id: root } },
+    { ...allowed, value: { ...collection, alive: false } },
+    { ...allowed, value: { ...collection, space_id: root } },
+    { ...allowed, value: { ...collection, parent_id: child } }
+  ]) {
+    page.collection[third] = bad
+    assert.equal(publicPage(page, child, space), false)
+  }
+})
+
+test('revoked or unrelated data is removed before serialization without mutating the SDK response', () => {
+  const hidden = { role: 'none', value: { ...value, id: child, title: 'secret' } }
+  const publicView = { role: 'reader', value: { id: third, alive: true } }
+  const source = {
+    block: {
+      ...entries,
+      [child]: { role: 'reader', value: hidden },
+      [third]: { role: 'reader', value: { ...value, id: third, space_id: child, title: 'secret' } }
+    },
+    collection: { [third]: publicView, [child]: hidden },
+    collection_view: { [third]: publicView, [child]: hidden },
+    collection_query: { [third]: { [third]: 'visible', [child]: 'secret' }, [child]: { [third]: 'secret' } },
+    signed_urls: { [root]: 'visible', [pageKey(child)]: 'secret', 'attachment:hidden.png': 'secret' },
+    notion_user: { [child]: 'secret' }
+  }
+  const result = publicRecords(source, space)
+  assert.deepEqual(result.block, entries)
+  assert.deepEqual(result.collection_query, { [third]: { [third]: 'visible' } })
+  assert.deepEqual(result.signed_urls, {})
+  assert.equal(JSON.stringify(result).includes('secret'), false)
+  assert.equal(source.block[child].value, hidden)
+})
+
+test('a disabled public permission is not a grant', () => {
+  for (const permissions of [[{ type: 'public_permission', role: 'none' }], [{ type: 'user_permission' }]]) {
+    const record = { block: { [root]: { role: 'reader', value: { ...value, permissions } } } }
+    assert.equal(publicPage(record, root, space), false)
+    assert.deepEqual(publicRecords(record, space).block, {})
+  }
+})
+
+test('inherited content and its signed URL disappear with a denied parent, regardless of iteration order', () => {
+  const leaf = { role: 'reader', value: { id: third, type: 'text', space_id: space, parent_id: child } }
+  const parent = { role: 'none', value: { ...value, id: child, parent_id: root } }
+  const source = { block: { [third]: leaf, [child]: parent, ...entries }, signed_urls: { [third]: 'hidden' } }
+  const result = publicRecords(source, space)
+  assert.deepEqual(result.block, entries)
+  assert.deepEqual(result.signed_urls, {})
+  assert.equal(source.block[third], leaf)
 })

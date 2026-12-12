@@ -1,7 +1,7 @@
 import type { Block, Collection } from 'notion-types'
 import { indexTitles } from './title-index.mjs'
-import { getBlockTitle, getBlockValue, idToUuid } from 'notion-utils'
-import { publicPage } from './acl'
+import { getBlockTitle, getBlockValue, getPageContentBlockIds, idToUuid } from 'notion-utils'
+import { publicPage, publicRecords } from './acl'
 import { includeNotionIdInUrls, name, site } from './config'
 import { getCanonicalPageId } from './get-canonical-page-id'
 import { notion } from './notion-api'
@@ -16,33 +16,35 @@ let pending: Promise<Snapshot> | undefined
 
 export async function buildSiteMap(root: string, space: string, client = notion): Promise<SiteMap> {
   const index: SiteMap = { site, pageMap: {}, canonicalPageMap: {} }
-  if (!root) return index
-  const first = idToUuid(root)
+  const rootKey = pageKey(root)
+  if (!rootKey) return index
+  const first = idToUuid(rootKey)
   const queue = new Set([first])
   const deadline = AbortSignal.timeout(8000)
   async function visit(id: string) {
     try {
-      const page = await client.getPage(id, {
+      const ofetchOptions = { signal: deadline, retry: 0, redirect: 'error' as const }
+      const response = await client.getPage(id, {
         concurrency: 2, fetchRelationPages: false, collectionReducerLimit: PAGE_LIMIT,
-        ofetchOptions: { signal: deadline, retry: 0, redirect: 'error' }
+        signFileUrls: false, ofetchOptions
       })
-      if (!publicPage(page, id, space)) return
-      const block = getBlockValue(page.block[id])
-      space ||= block.space_id
+      if (!publicPage(response, id, space)) return
+      space ||= getBlockValue(response.block[id]).space_id
+      const page = publicRecords(response, space)
+      // The SDK otherwise signs media before access checks and stores it under
+      // both the asset URL and the block ID.
+      const contentBlockIds = getPageContentBlockIds(page, id).filter(key => Object.hasOwn(page.block, key))
+      await client.addSignedUrls({ recordMap: page, contentBlockIds, ofetchOptions })
       const path = getCanonicalPageId(id, page, { uuid: includeNotionIdInUrls })
-      // Discard user directories and non-content tables returned by the SDK.
-      index.pageMap[id] = {
-        block: page.block, collection: page.collection, collection_view: page.collection_view,
-        collection_query: page.collection_query, signed_urls: page.signed_urls, notion_user: {}
-      }
+      index.pageMap[id] = page
       if (id !== first && safeSlug(path) && !Object.hasOwn(index.canonicalPageMap, path)) {
         index.canonicalPageMap[path] = id
       }
-      const blocks = Object.values(page.block).map(item => item?.role === 'none' ? undefined : getBlockValue(item)).filter(Boolean)
+      const blocks = Object.values(page.block).map(item => getBlockValue(item)).filter(Boolean)
       const records = new Map<string, Block | Collection>(blocks.map(value => [value.id, value]))
       for (const item of Object.values(page.collection || {})) {
         const collection = getBlockValue(item)
-        if (collection && item.role !== 'none') records.set(collection.id, collection)
+        if (collection) records.set(collection.id, collection)
       }
       for (const child of blocks) {
         if (queue.size >= PAGE_LIMIT) break
